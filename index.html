@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>請求書 テンプレート ビルダー</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @media print {
+      body > header, #editor-panel, #template-panel, #no-print { display: none !important; }
+      #print-area { display: block !important; }
+      body { background: white; color: black; margin: 0; padding: 0; }
+      .invoice-print-wrapper { max-width: 100%; box-shadow: none; border: none; margin: 0; }
+    }
+    @media screen {
+      #print-area { display: none; }
+    }
+    select option { background: #1f2937; }
+    .line-item input { background: transparent; }
+  </style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+  <header class="bg-gray-900 border-b border-gray-700 px-4 py-3 no-print" id="no-print-header">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-3 flex-wrap">
+      <h1 class="text-xl font-bold text-white">請求書 テンプレート ビルダー</h1>
+      <div class="flex gap-2 flex-wrap">
+        <button onclick="saveTemplate()" aria-label="テンプレートを保存"
+          class="px-3 py-1.5 bg-blue-700 hover:bg-blue-600 text-white text-sm rounded-lg font-semibold transition">💾 保存</button>
+        <button onclick="printInvoice()" aria-label="印刷してPDF出力"
+          class="px-3 py-1.5 bg-green-700 hover:bg-green-600 text-white text-sm rounded-lg font-semibold transition">🖨 印刷 / PDF</button>
+        <button onclick="newInvoice()" aria-label="新規作成"
+          class="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-gray-200 text-sm rounded-lg transition">＋ 新規</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Template selector bar -->
+  <div id="template-panel" class="bg-gray-800 border-b border-gray-700 px-4 py-2">
+    <div class="max-w-7xl mx-auto flex items-center gap-3 flex-wrap">
+      <span class="text-xs text-gray-400">保存済みテンプレート:</span>
+      <div id="template-list" class="flex gap-2 flex-wrap"></div>
+    </div>
+  </div>
+
+  <main class="max-w-7xl mx-auto px-4 py-5 grid grid-cols-1 xl:grid-cols-2 gap-6" id="editor-panel">
+
+    <!-- Left: Editor -->
+    <div class="space-y-5">
+      <!-- Issuer info -->
+      <section class="bg-gray-900 border border-gray-700 rounded-xl p-4">
+        <h2 class="font-bold text-gray-200 text-sm mb-3">発行者情報</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+          <div class="sm:col-span-2">
+            <label for="issuer-name" class="block text-xs text-gray-400 mb-1">会社名 / 氏名</label>
+            <input id="issuer-name" type="text" placeholder="株式会社〇〇" oninput="updatePreview()"
+              class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="issuer-address" class="block text-xs text-gray-400 mb-1">住所</label>
+            <input id="issuer-address" type="text" placeholder="東京都〇〇区〇〇 1-2-3" oninput="updatePreview()"
+              class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label for="issuer-tel" class="block text-xs text-gray-400 mb-1">電話番号</label>
+            <input id="issuer-tel" type="tel" placeholder="03-1234-5678" oninput="updatePreview()"
+              class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label for="issuer-email" class="block text-xs text-gray-400 mb-1">メールアドレス</label>
+            <input id="issuer-email" type="email" placeholder="info@example.com" oninput="updatePreview()"
+              class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="issuer-bank" class="block text-xs text-gray-400 mb-1">振込先口座（任意）</label>
+            <input id="issuer-bank" type="text" placeholder="〇〇銀行 〇〇支店 普通 1234567" oninput="updatePreview()"
+              class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Invoice meta -->
+      <section class="bg-gray-900 border border-gray-700 rounded-xl p-4">
+        <h2 class="font-bold text-gray-200 text-sm mb-3">請求書情報</h2>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+          <div>
+            <label for="inv-number" class="block text-xs text-gray-400 mb-1">請求書番号</label>
+            <input id="inv-number" type="text" placeholder="INV-0001" oninput="updatePreview()"
+              class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label for="inv-date" class="block text-xs text-gray-400 mb-1">発行日</label>
+            <input id="inv-date" type="date" oninput="updatePreview()"
+              class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label for="inv-due" class="block text-xs text-gray-400 mb-1">支払期限</label>
+            <input id="inv-due" type="date" oninput="updatePreview()"
+              class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Client info -->
+      <section class="bg-gray-900 border border-gray-700 rounded-xl p-4">
+        <h2 class="font-bold text-gray-200 text-sm mb-3">請求先</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+          <div class="sm:col-span-2">
+            <label for="client-name" class="block text-xs text-gray-400 mb-1">会社名 / 氏名</label>
+            <input id="client-name" type="text" placeholder="請求先会社名 御中" oninput="updatePreview()"
+              class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="client-address" class="block text-xs text-gray-400 mb-1">住所（任意）</label>
+            <input id="client-address" type="text" placeholder="東京都〇〇区〇〇 4-5-6" oninput="updatePreview()"
+              class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Line items -->
+      <section class="bg-gray-900 border border-gray-700 rounded-xl p-4">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="font-bold text-gray-200 text-sm">明細</h2>
+          <button onclick="addLineItem()" aria-label="明細行を追加"
+            class="text-xs bg-blue-700 hover:bg-blue-600 text-white px-2 py-1 rounded transition">＋ 行を追加</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm" aria-label="明細テーブル">
+            <thead>
+              <tr class="text-gray-500 text-xs">
+                <th class="text-left py-1 pr-2 w-1/2">品目</th>
+                <th class="text-right py-1 pr-2 w-16">数量</th>
+                <th class="text-right py-1 pr-2 w-28">単価（円）</th>
+                <th class="text-right py-1 pr-2 w-24">小計</th>
+                <th class="w-6"></th>
+              </tr>
+            </thead>
+            <tbody id="line-items"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Tax / totals -->
+      <section class="bg-gray-900 border border-gray-700 rounded-xl p-4">
+        <h2 class="font-bold text-gray-200 text-sm mb-3">消費税・合計</h2>
+        <div class="flex items-center gap-4">
+          <label for="tax-rate" class="text-xs text-gray-400">消費税率:</label>
+          <select id="tax-rate" onchange="updatePreview()" aria-label="消費税率"
+            class="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="0">0%（非課税）</option>
+            <option value="8">8%（軽減税率）</option>
+            <option value="10" selected>10%</option>
+          </select>
+        </div>
+        <div class="mt-4 space-y-2 text-sm">
+          <div class="flex justify-between text-gray-400"><span>小計</span><span id="subtotal-disp" class="font-mono">¥0</span></div>
+          <div class="flex justify-between text-gray-400"><span id="tax-label">消費税（10%）</span><span id="tax-disp" class="font-mono">¥0</span></div>
+          <div class="flex justify-between text-white font-bold text-base border-t border-gray-700 pt-2"><span>合計</span><span id="total-disp" class="font-mono">¥0</span></div>
+        </div>
+        <div class="mt-4">
+          <label for="inv-notes" class="block text-xs text-gray-400 mb-1">備考</label>
+          <textarea id="inv-notes" rows="2" placeholder="振込手数料はご負担ください。" oninput="updatePreview()"
+            class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"></textarea>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right: Preview -->
+    <div>
+      <div class="sticky top-4">
+        <div class="text-xs text-gray-500 mb-2 flex items-center gap-2">
+          <span>プレビュー</span>
+          <span class="text-gray-700">（印刷時にこのまま出力されます）</span>
+        </div>
+        <div class="bg-white rounded-xl shadow-2xl overflow-hidden">
+          <div id="invoice-preview" class="p-8 text-gray-900 text-sm" style="min-height:500px;font-family:'Noto Sans JP',sans-serif;">
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Print area -->
+  <div id="print-area">
+    <div id="invoice-print" class="invoice-print-wrapper p-10 bg-white text-gray-900 text-sm" style="font-family:'Noto Sans JP',sans-serif;max-width:800px;margin:0 auto;"></div>
+  </div>
+
+  <script>
+    let items = [{ desc: '', qty: 1, price: 0 }];
+    let templates = {};
+
+    function fmt(n) {
+      return '¥' + Math.round(n).toLocaleString('ja-JP');
+    }
+    function fmtDate(d) {
+      if (!d) return '';
+      const [y,m,dd] = d.split('-');
+      return `${y}年${m}月${dd}日`;
+    }
+
+    function calcTotals() {
+      const subtotal = items.reduce((s, it) => s + (parseFloat(it.qty)||0) * (parseFloat(it.price)||0), 0);
+      const rate = parseInt(document.getElementById('tax-rate').value);
+      const tax = subtotal * rate / 100;
+      const total = subtotal + tax;
+      return { subtotal, tax, total, rate };
+    }
+
+    function renderLineItems() {
+      const tbody = document.getElementById('line-items');
+      tbody.innerHTML = items.map((it, i) => `
+        <tr class="line-item border-t border-gray-800">
+          <td class="py-1 pr-2">
+            <input type="text" value="${escHtml(it.desc)}" placeholder="品目名" aria-label="品目名 ${i+1}"
+              oninput="items[${i}].desc=this.value;updatePreview()"
+              class="w-full bg-transparent border-b border-gray-700 py-1 text-white text-sm focus:outline-none focus:border-blue-400" />
+          </td>
+          <td class="py-1 pr-2">
+            <input type="number" value="${it.qty}" min="0" step="0.01" aria-label="数量 ${i+1}"
+              oninput="items[${i}].qty=this.value;updatePreview()"
+              class="w-full bg-transparent border-b border-gray-700 py-1 text-white text-sm text-right focus:outline-none focus:border-blue-400" />
+          </td>
+          <td class="py-1 pr-2">
+            <input type="number" value="${it.price}" min="0" step="1" aria-label="単価 ${i+1}"
+              oninput="items[${i}].price=this.value;updatePreview()"
+              class="w-full bg-transparent border-b border-gray-700 py-1 text-white text-sm text-right focus:outline-none focus:border-blue-400" />
+          </td>
+          <td class="py-1 pr-2 text-right text-gray-300 font-mono text-xs whitespace-nowrap">
+            ${fmt((parseFloat(it.qty)||0)*(parseFloat(it.price)||0))}
+          </td>
+          <td class="py-1">
+            <button onclick="removeItem(${i})" aria-label="行 ${i+1} を削除"
+              class="text-gray-600 hover:text-red-400 transition text-xs">✕</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    function addLineItem() {
+      items.push({ desc: '', qty: 1, price: 0 });
+      renderLineItems();
+      updatePreview();
+    }
+
+    function removeItem(i) {
+      if (items.length <= 1) { items[0] = { desc: '', qty: 1, price: 0 }; }
+      else { items.splice(i, 1); }
+      renderLineItems();
+      updatePreview();
+    }
+
+    function buildInvoiceHTML() {
+      const { subtotal, tax, total, rate } = calcTotals();
+      const g = id => (document.getElementById(id)||{}).value || '';
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24px;">
+          <div>
+            <h1 style="font-size:2rem;font-weight:bold;letter-spacing:0.1em;margin:0 0 4px 0;">請 求 書</h1>
+            <div style="font-size:0.75rem;color:#6b7280;">No. ${escHtml(g('inv-number'))}</div>
+          </div>
+          <div style="text-align:right;font-size:0.8rem;color:#374151;">
+            <div>発行日: ${fmtDate(g('inv-date'))}</div>
+            <div>支払期限: ${fmtDate(g('inv-due'))}</div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:24px;">
+          <div style="background:#f9fafb;border-radius:8px;padding:12px;">
+            <div style="font-size:0.7rem;color:#9ca3af;margin-bottom:4px;">請求先</div>
+            <div style="font-weight:bold;font-size:1rem;">${escHtml(g('client-name'))}</div>
+            <div style="font-size:0.8rem;color:#6b7280;margin-top:2px;">${escHtml(g('client-address'))}</div>
+          </div>
+          <div style="background:#f9fafb;border-radius:8px;padding:12px;">
+            <div style="font-size:0.7rem;color:#9ca3af;margin-bottom:4px;">発行者</div>
+            <div style="font-weight:bold;font-size:0.9rem;">${escHtml(g('issuer-name'))}</div>
+            <div style="font-size:0.75rem;color:#6b7280;">${escHtml(g('issuer-address'))}</div>
+            <div style="font-size:0.75rem;color:#6b7280;">${escHtml(g('issuer-tel'))} ${escHtml(g('issuer-email'))}</div>
+          </div>
+        </div>
+        <div style="background:#1e40af;color:white;text-align:right;padding:12px 16px;border-radius:8px;margin-bottom:16px;">
+          <div style="font-size:0.75rem;opacity:0.8;">ご請求金額（税込）</div>
+          <div style="font-size:1.75rem;font-weight:bold;">${fmt(total)}</div>
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:0.82rem;margin-bottom:16px;">
+          <thead>
+            <tr style="background:#f3f4f6;font-size:0.75rem;color:#6b7280;">
+              <th style="text-align:left;padding:8px 10px;font-weight:600;">品目</th>
+              <th style="text-align:right;padding:8px 10px;font-weight:600;">数量</th>
+              <th style="text-align:right;padding:8px 10px;font-weight:600;">単価</th>
+              <th style="text-align:right;padding:8px 10px;font-weight:600;">小計</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${items.map((it, i) => {
+              const sub = (parseFloat(it.qty)||0)*(parseFloat(it.price)||0);
+              return `<tr style="border-bottom:1px solid #e5e7eb;">
+                <td style="padding:8px 10px;">${escHtml(it.desc || '—')}</td>
+                <td style="padding:8px 10px;text-align:right;">${it.qty}</td>
+                <td style="padding:8px 10px;text-align:right;font-family:monospace;">${fmt(it.price)}</td>
+                <td style="padding:8px 10px;text-align:right;font-family:monospace;">${fmt(sub)}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+        <div style="display:flex;justify-content:flex-end;margin-bottom:20px;">
+          <div style="width:220px;font-size:0.85rem;">
+            <div style="display:flex;justify-content:space-between;padding:4px 0;color:#6b7280;border-bottom:1px solid #e5e7eb;">
+              <span>小計</span><span style="font-family:monospace;">${fmt(subtotal)}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;padding:4px 0;color:#6b7280;border-bottom:1px solid #e5e7eb;">
+              <span>消費税（${rate}%）</span><span style="font-family:monospace;">${fmt(tax)}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;padding:6px 0;font-weight:bold;font-size:0.95rem;">
+              <span>合計</span><span style="font-family:monospace;">${fmt(total)}</span>
+            </div>
+          </div>
+        </div>
+        ${g('issuer-bank') ? `<div style="background:#f9fafb;border-radius:8px;padding:10px 14px;font-size:0.8rem;color:#374151;margin-bottom:16px;">
+          <div style="font-size:0.7rem;color:#9ca3af;margin-bottom:2px;">振込先</div>
+          ${escHtml(g('issuer-bank'))}
+        </div>` : ''}
+        ${g('inv-notes') ? `<div style="font-size:0.8rem;color:#6b7280;border-top:1px solid #e5e7eb;padding-top:10px;">
+          <div style="font-size:0.7rem;color:#9ca3af;margin-bottom:2px;">備考</div>
+          ${escHtml(g('inv-notes'))}
+        </div>` : ''}`;
+    }
+
+    function updatePreview() {
+      const { subtotal, tax, total, rate } = calcTotals();
+      document.getElementById('subtotal-disp').textContent = fmt(subtotal);
+      document.getElementById('tax-disp').textContent = fmt(tax);
+      document.getElementById('total-disp').textContent = fmt(total);
+      document.getElementById('tax-label').textContent = `消費税（${rate}%）`;
+      renderLineItems();
+      const html = buildInvoiceHTML();
+      document.getElementById('invoice-preview').innerHTML = html;
+      document.getElementById('invoice-print').innerHTML = html;
+    }
+
+    function printInvoice() {
+      window.print();
+    }
+
+    function getFormData() {
+      const g = id => (document.getElementById(id)||{}).value || '';
+      return {
+        issuerName: g('issuer-name'), issuerAddress: g('issuer-address'),
+        issuerTel: g('issuer-tel'), issuerEmail: g('issuer-email'), issuerBank: g('issuer-bank'),
+        invNumber: g('inv-number'), invDate: g('inv-date'), invDue: g('inv-due'),
+        clientName: g('client-name'), clientAddress: g('client-address'),
+        taxRate: g('tax-rate'), notes: g('inv-notes'),
+        items: JSON.parse(JSON.stringify(items)),
+      };
+    }
+
+    function setFormData(data) {
+      const s = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+      s('issuer-name', data.issuerName); s('issuer-address', data.issuerAddress);
+      s('issuer-tel', data.issuerTel); s('issuer-email', data.issuerEmail); s('issuer-bank', data.issuerBank);
+      s('inv-number', data.invNumber); s('inv-date', data.invDate); s('inv-due', data.invDue);
+      s('client-name', data.clientName); s('client-address', data.clientAddress);
+      s('tax-rate', data.taxRate || '10'); s('inv-notes', data.notes);
+      items = data.items || [{ desc: '', qty: 1, price: 0 }];
+      renderLineItems();
+      updatePreview();
+    }
+
+    function saveTemplate() {
+      const data = getFormData();
+      const name = prompt('テンプレート名を入力してください:', data.clientName || 'テンプレート');
+      if (!name) return;
+      templates[name] = data;
+      localStorage.setItem('invoice-templates-v1', JSON.stringify(templates));
+      renderTemplateList();
+    }
+
+    function loadTemplates() {
+      const saved = localStorage.getItem('invoice-templates-v1');
+      if (saved) {
+        try { templates = JSON.parse(saved); } catch {}
+      }
+    }
+
+    function renderTemplateList() {
+      const el = document.getElementById('template-list');
+      const keys = Object.keys(templates);
+      if (!keys.length) { el.innerHTML = '<span class="text-xs text-gray-600">なし</span>'; return; }
+      el.innerHTML = keys.map(k => `
+        <div class="flex items-center gap-1">
+          <button onclick="loadTemplate('${escHtml(k).replace(/'/g,"\\'")}'))"
+            class="text-xs bg-gray-700 hover:bg-gray-600 text-gray-200 px-2 py-1 rounded transition">${escHtml(k)}</button>
+          <button onclick="deleteTemplate('${escHtml(k).replace(/'/g,"\\'")}'))" aria-label="削除"
+            class="text-xs text-gray-600 hover:text-red-400 transition">✕</button>
+        </div>`).join('');
+    }
+
+    function loadTemplate(name) {
+      if (!templates[name]) return;
+      setFormData(templates[name]);
+    }
+
+    function deleteTemplate(name) {
+      delete templates[name];
+      localStorage.setItem('invoice-templates-v1', JSON.stringify(templates));
+      renderTemplateList();
+    }
+
+    function newInvoice() {
+      if (!confirm('現在の内容をクリアして新規作成しますか？')) return;
+      items = [{ desc: '', qty: 1, price: 0 }];
+      ['issuer-name','issuer-address','issuer-tel','issuer-email','issuer-bank',
+       'inv-number','inv-date','inv-due','client-name','client-address','inv-notes'].forEach(id => {
+        const el = document.getElementById(id); if (el) el.value = '';
+      });
+      document.getElementById('tax-rate').value = '10';
+      renderLineItems();
+      updatePreview();
+    }
+
+    function escHtml(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    // Initialize
+    const today = new Date().toISOString().slice(0,10);
+    document.getElementById('inv-date').value = today;
+    const due = new Date(); due.setDate(due.getDate()+30);
+    document.getElementById('inv-due').value = due.toISOString().slice(0,10);
+    document.getElementById('inv-number').value = 'INV-' + Date.now().toString().slice(-6);
+    loadTemplates();
+    renderTemplateList();
+    renderLineItems();
+    updatePreview();
+  </script>
+</body>
+</html>
